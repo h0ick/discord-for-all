@@ -1,6 +1,6 @@
 # Discord Local
 
-A Windows launcher for Discord Stable. It can help when Discord gets stuck on **Update Failed** or voice connections fail during the TLS handshake.
+One desktop shortcut for Discord Stable on Windows. The launcher automatically tries different connection methods if Discord gets stuck on **Update Failed** or voice signaling fails during the initial TLS handshake.
 
 **[Download DiscordLocal.exe](https://github.com/h0ick/discord-local/releases/latest/download/DiscordLocal.exe)** · [Releases and checksums](https://github.com/h0ick/discord-local/releases)
 
@@ -18,8 +18,9 @@ The download is unsigned. Windows may display a publisher warning. Verify the SH
 ## What it does
 
 - Starts the newest installed Discord Stable version with a local proxy on a random loopback port. The relay accepts HTTPS connections for listed Discord domains and additional TLS ports for Discord voice signaling.
-- Splits the first TLS handshake into two records when it finds the server name. Discord still verifies the server certificate. The launcher does not decrypt traffic, install certificates or record messages.
-- Uses Windows DNS first. If the lookup fails, takes more than 3.5 seconds, or returns only local or recognized block-page addresses, it sends that Discord hostname to [Cloudflare DNS over HTTPS](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/) for an IPv4 lookup. That fallback can disclose the queried hostname to Cloudflare.
+- For a complete first TLS ClientHello, tries four approaches as needed. It can split the handshake into TLS records, use separate TCP writes, combine both methods or send it unchanged. The first method that receives a ServerHello is tried first for that hostname and port during this session.
+- Retries only before returning any server data to Discord. It never replays application messages. Discord still verifies the certificate. The launcher does not decrypt traffic, install certificates or record messages.
+- Uses Windows DNS first. If the lookup fails, takes more than 2.5 seconds, returns only unusable addresses, or the first connection attempt fails, it sends that Discord hostname to [Cloudflare DNS over HTTPS](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/) for an IPv4 lookup using 1.1.1.1 with 1.0.0.1 as backup. It can also try another returned IP address. That fallback can disclose the queried hostname to Cloudflare.
 - Passes a proxy configuration to Discord's embedded browser and proxy environment variables to the Discord process for its updater. It leaves the Windows proxy, DNS settings, startup entries and game routing unchanged. Voice media over UDP stays on the original network path.
 - Exits when the Discord process it started exits. The launcher has no account system or telemetry.
 
@@ -47,6 +48,6 @@ build.cmd test --online
 
 The build uses the .NET Framework C# compiler included with supported Windows installations. It downloads no dependencies. The executable is written to `dist\DiscordLocal.exe`. Run it with `--install-only` to install the shortcut without starting Discord.
 
-Offline checks cover shortcut creation, repeat installation, shortcut repair, version detection with a temporary mock client, proxy scoping, DNS response filtering, voice ports and TLS record boundaries. The optional online checks also open verified TLS connections to `updates.discord.com` and `discord.com`. Neither test mode starts your real Discord client.
+Offline checks cover shortcut creation, repeat installation, shortcut repair, version detection with a temporary mock client, proxy scoping, DNS response filtering, voice ports and TLS record boundaries. Local test servers simulate connection drops and TLS alerts to exercise automatic recovery. The optional online checks also open verified TLS connections to `updates.discord.com` and `discord.com`. Neither test mode starts your real Discord client.
 
 Discord Local is an independent project. It is not affiliated with or endorsed by Discord.

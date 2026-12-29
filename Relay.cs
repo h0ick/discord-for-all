@@ -24,6 +24,7 @@ namespace DiscordLocal
         readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
         readonly SemaphoreSlim slots = new SemaphoreSlim(128);
         readonly CancellationTokenSource stop = new CancellationTokenSource();
+        readonly Handshake handshake = new Handshake();
         readonly Task accepting;
         internal readonly string Address;
 
@@ -90,11 +91,11 @@ namespace DiscordLocal
             }
         }
 
-        static async Task<TcpClient> Dial(string host, int port, CancellationToken limit)
+        static async Task<TcpClient> Dial(IPAddress[] addresses, int port, int attempt, CancellationToken limit)
         {
-            IPAddress[] addresses = await Resolver.Resolve(host, limit).ConfigureAwait(false);
-            foreach (IPAddress ip in addresses)
+            for (int i = 0; i < Math.Min(addresses.Length, 2); i++)
             {
+                IPAddress ip = addresses[(i+attempt) % addresses.Length];
                 if (!PublicAddress(ip)) continue;
                 limit.ThrowIfCancellationRequested();
                 TcpClient target = null;
@@ -105,7 +106,7 @@ namespace DiscordLocal
                     using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(limit))
                     using (timeout.Token.Register(target.Close))
                     {
-                        timeout.CancelAfter(3000);
+                        timeout.CancelAfter(1250);
                         await target.ConnectAsync(ip, port).ConfigureAwait(false);
                         target.NoDelay = true;
                         success = true;
@@ -132,7 +133,7 @@ namespace DiscordLocal
             throw new IOException();
         }
 
-        static async Task ReadAll(Stream stream, byte[] data, int offset, int count)
+        internal static async Task ReadAll(Stream stream, byte[] data, int offset, int count)
         {
             while (count > 0)
             {
@@ -143,30 +144,17 @@ namespace DiscordLocal
             }
         }
 
-        // Change record boundaries only. The original handshake bytes stay intact.
-        internal static async Task<byte[]> FirstRecord(Stream stream, string host)
+        internal static async Task<byte[]> ReadHello(Stream stream)
         {
             byte[] h = new byte[5];
             await ReadAll(stream, h, 0, 5).ConfigureAwait(false);
             int n = (h[3] << 8) | h[4];
             if (h[0] != 22 || h[1] != 3 || n < 4 || n > 16384) throw new IOException();
-            byte[] data = new byte[n];
-            await ReadAll(stream, data, 0, n).ConfigureAwait(false);
-            if (data[0] != 1) throw new IOException();
-            int pos = Encoding.ASCII.GetString(data).IndexOf(host, StringComparison.OrdinalIgnoreCase);
-            int split = pos < 0 ? n : pos + host.IndexOf("discord", StringComparison.Ordinal) + 3;
-            var output = new MemoryStream(n + 10);
-            WriteRecord(output, h, data, 0, split);
-            if (split < n) WriteRecord(output, h, data, split, n-split);
-            return output.ToArray();
-        }
-
-        static void WriteRecord(Stream stream, byte[] header, byte[] data, int offset, int length)
-        {
-            stream.Write(header, 0, 3);
-            stream.WriteByte((byte)(length >> 8));
-            stream.WriteByte((byte)length);
-            stream.Write(data, offset, length);
+            byte[] frame = new byte[n + 5];
+            Buffer.BlockCopy(h, 0, frame, 0, 5);
+            await ReadAll(stream, frame, 5, n).ConfigureAwait(false);
+            if (frame[5] != 1) throw new IOException();
+            return frame;
         }
 
         static async Task Copy(Stream from, Stream to)
@@ -202,11 +190,13 @@ namespace DiscordLocal
                         await Reply(local, "403 Forbidden").ConfigureAwait(false);
                         return;
                     }
-                    target = await Dial(host, port, limit.Token).ConfigureAwait(false);
-                    NetworkStream remote = target.GetStream();
                     await Reply(local, "200 Connection Established").ConfigureAwait(false);
-                    byte[] first = await FirstRecord(local, host).ConfigureAwait(false);
-                    await remote.WriteAsync(first, 0, first.Length).ConfigureAwait(false);
+                    var route = new Resolver.Route(host);
+                    target = await handshake.Open(local, host, port, async (attempt, token) => {
+                        var ips = await route.Addresses(attempt, token).ConfigureAwait(false);
+                        return await Dial(ips, port, attempt, token).ConfigureAwait(false);
+                    }, limit.Token).ConfigureAwait(false);
+                    NetworkStream remote = target.GetStream();
                     limit.CancelAfter(Timeout.Infinite);
                     await Task.WhenAny(Copy(local, remote), Copy(remote, local)).ConfigureAwait(false);
                 }

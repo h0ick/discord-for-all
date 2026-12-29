@@ -8,6 +8,8 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Authentication;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace DiscordLocal
 {
@@ -65,23 +67,94 @@ namespace DiscordLocal
             }
         }
 
+        static byte[] Frame(string name)
+        {
+            byte[] body = Encoding.ASCII.GetBytes(new string('a', 260) + name + "xyz");
+            int size = body.Length + 4;
+            return new byte[] {22, 3, 1, (byte)(size >> 8), (byte)size, 1, 0,
+                (byte)(body.Length >> 8), (byte)body.Length}.Concat(body).ToArray();
+        }
+
         static void TestRecord(string name, bool split)
         {
-            byte[] data = Encoding.ASCII.GetBytes("\u0001abc" + name + "xyz");
-            byte[] record = new byte[] {22,3,1,0,(byte)data.Length}.Concat(data).ToArray();
+            string host = "updates.discord.com";
+            byte[] record = Frame(name);
             var input = new MemoryStream(record.Concat(new byte[] {42}).ToArray());
-            byte[] output = Relay.FirstRecord(input, "updates.discord.com").GetAwaiter().GetResult();
-            Check(input.ReadByte() == 42, "next record untouched");
-            Check(output.Length == record.Length + (split ? 5 : 0), "record count");
-            var bytes = new MemoryStream();
-            for (int i=0; i<output.Length;)
+            byte[] first = Relay.ReadHello(input).GetAwaiter().GetResult();
+            Check(input.ReadByte() == 42 && Handshake.Complete(first), "first record only");
+            int cut = Handshake.Boundary(first, host);
+            foreach (Handshake.Mode mode in Enum.GetValues(typeof(Handshake.Mode)))
             {
-                int length = output[i+3] * 256 + output[i+4];
-                Check(output[i] == 22 && length > 0, "record framing");
-                bytes.Write(output, i+5, length);
-                i += length+5;
+                byte[] output = Handshake.Encode(first, cut, mode);
+                int extra = mode == Handshake.Mode.Combined ? 10 :
+                    mode == Handshake.Mode.Records && split ? 5 : 0;
+                Check(output.Length == record.Length + extra, "record count");
+                var bytes = new MemoryStream();
+                for (int i=0; i<output.Length;)
+                {
+                    int length = output[i+3] * 256 + output[i+4];
+                    Check(output[i] == 22 && length > 0, "record framing");
+                    bytes.Write(output, i+5, length);
+                    i += length+5;
+                }
+                Check(bytes.ToArray().SequenceEqual(record.Skip(5)), "unchanged handshake bytes");
             }
-            Check(bytes.ToArray().SequenceEqual(data), "handshake bytes");
+            first[8]++;
+            Check(!Handshake.Complete(first), "partial message is never retried");
+        }
+
+        // A local peer rejects the first attempts and accepts the selected framing.
+        static void TestRecovery(int refused)
+        {
+            const string host = "updates.discord.com";
+            var hello = Frame(host);
+            var accepted = new byte[] {22,3,3,0,8,2};
+            var blocked = new byte[] {21,3,3,0,2,40,0};
+            var strategies = new Handshake();
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                for (int run=0; run<2; run++)
+                {
+                    int failures = run == 0 ? refused : 0;
+                    var server = Task.Run(async () => {
+                        for (int i=0; i<=failures; i++)
+                        {
+                            using (var peer = await listener.AcceptTcpClientAsync())
+                            using (var remote = peer.GetStream())
+                            {
+                                var mode = (Handshake.Mode)(run == 0 ? i : refused);
+                                var want = Handshake.Encode(hello, Handshake.Boundary(hello, host), mode);
+                                var got = new byte[want.Length];
+                                await Relay.ReadAll(remote, got, 0, got.Length);
+                                if (!got.SequenceEqual(want)) throw new IOException();
+                                if (i < failures && i == 0) continue;
+                                var reply = i == failures ? accepted : blocked;
+                                await remote.WriteAsync(reply, 0, reply.Length);
+                            }
+                        }
+                    });
+                    var local = new MemoryStream();
+                    local.Write(hello, 0, hello.Length);
+                    local.Position = 0;
+                    int count = 0;
+                    using (var limit = new CancellationTokenSource(6000))
+                    using (var selected = strategies.Open(local, host, 443, async (attempt, token) => {
+                        count++;
+                        var client = new TcpClient();
+                        await client.ConnectAsync(IPAddress.Loopback, port);
+                        return client;
+                    }, limit.Token).GetAwaiter().GetResult())
+                    {
+                        server.GetAwaiter().GetResult();
+                        Check(count == failures+1, "automatic fallback and reuse");
+                        Check(local.ToArray().Skip(hello.Length).SequenceEqual(accepted), "only accepted reply forwarded");
+                    }
+                }
+            }
+            finally { listener.Stop(); }
         }
 
         static TcpClient Tunnel(Relay relay, string authority, int expected)
@@ -177,6 +250,7 @@ namespace DiscordLocal
                 var ips = Resolver.ReadResponse(new MemoryStream(Encoding.UTF8.GetBytes(json)));
                 Check(ips.Length == 1 && ips[0].ToString() == "1.1.1.1", "filtered DNS answers");
                 TestSetup();
+                for (int i=0; i<Handshake.Count; i++) TestRecovery(i);
                 TestRecord("updates.discord.com", true);
                 TestRecord("unknown.invalid", false);
                 using (var relay = new Relay())
