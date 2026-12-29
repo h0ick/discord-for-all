@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DiscordLocal
+namespace DiscordForAll
 {
     // One listener per launch. No system settings, credentials or traffic logs.
     sealed class Relay : IDisposable

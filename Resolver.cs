@@ -8,7 +8,7 @@ using System.Runtime.Serialization.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DiscordLocal
+namespace DiscordForAll
 {
     static class Resolver
     {

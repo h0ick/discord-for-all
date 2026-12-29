@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DiscordLocal
+namespace DiscordForAll
 {
     // Retry only a complete first ClientHello, before any server bytes reach Discord.
     // The relay never consumes a later client record while selecting a strategy.

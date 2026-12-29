@@ -3,12 +3,12 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-namespace DiscordLocal
+namespace DiscordForAll
 {
     static class Setup
     {
-        internal const string LinkName = "Discord Local.lnk";
-        internal const string FileName = "DiscordLocal.exe";
+        internal const string LinkName = "Discord for All.lnk";
+        internal const string FileName = "DiscordForAll.exe";
 
         internal static string Install(string source, string directory, string desktop)
         {
@@ -23,7 +23,30 @@ namespace DiscordLocal
                 CopyApp(source, exe);
             Directory.CreateDirectory(desktop);
             EnsureShortcut(shortcut, exe);
+            RetireOldShortcut(directory, desktop);
             return exe;
+        }
+
+        // Migrate only the exact shortcut created by the previous launcher.
+        static void RetireOldShortcut(string directory, string desktop)
+        {
+            string link = Path.Combine(desktop, "Discord Local.lnk");
+            if (!File.Exists(link) || (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0) return;
+            string target = Path.GetFullPath(Path.Combine(directory, "..", "Discord Local", "DiscordLocal.exe"));
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+            try
+            {
+                dynamic old = shell.CreateShortcut(link);
+                bool ours;
+                try
+                {
+                    ours = String.Equals((string)old.TargetPath, target, StringComparison.OrdinalIgnoreCase)
+                        && (string)old.Arguments == "" && (string)old.Description == "Discord Local";
+                }
+                finally { Marshal.FinalReleaseComObject(old); }
+                if (ours) File.Delete(link);
+            }
+            finally { Marshal.FinalReleaseComObject(shell); }
         }
 
         static void CopyApp(string source, string exe)
@@ -83,10 +106,8 @@ namespace DiscordLocal
                 {
                     entry.TargetPath = exe;
                     entry.WorkingDirectory = Path.GetDirectoryName(exe);
-                    entry.Description = "Discord Local";
-                    string icon = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "Discord", "app.ico");
-                    entry.IconLocation = (File.Exists(icon) ? icon : exe) + ",0";
+                    entry.Description = "Discord for All";
+                    entry.IconLocation = exe + ",0";
                     entry.Save();
                 }
                 finally { Marshal.FinalReleaseComObject(entry); }
@@ -104,7 +125,7 @@ namespace DiscordLocal
             var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (String.IsNullOrEmpty(root)) throw new DirectoryNotFoundException();
             return Install(Assembly.GetExecutingAssembly().Location,
-                Path.Combine(root, "Programs", "Discord Local"),
+                Path.Combine(root, "Programs", "Discord for All"),
                 Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         }
     }

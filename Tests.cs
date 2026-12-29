@@ -11,7 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DiscordLocal
+namespace DiscordForAll
 {
     static class Tests
     {
@@ -36,7 +36,7 @@ namespace DiscordLocal
 
         static void TestLauncher(Relay relay)
         {
-            string temp = Path.Combine(Path.GetTempPath(), "Discord Local " + Guid.NewGuid().ToString("N"));
+            string temp = Path.Combine(Path.GetTempPath(), "Discord for All " + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             string[] dirs = { "app-1.0.9", "app-1.0.10", "app-1.0.11", "app-invalid" };
             string envBefore = Environment.GetEnvironmentVariable("all_proxy");
@@ -199,6 +199,7 @@ namespace DiscordLocal
             string exe = Path.Combine(dest, Setup.FileName);
             string shortcut = Path.Combine(desktop, Setup.LinkName);
             string other = Path.Combine(root, "Other");
+            string legacy = Path.Combine(desktop, "Discord Local.lnk");
             try
             {
                 Check(Setup.Install(source, dest, desktop) == exe && File.Exists(exe), "per-user copy");
@@ -207,8 +208,19 @@ namespace DiscordLocal
                 dynamic entry = shell.CreateShortcut(shortcut);
                 Check((string)entry.TargetPath == exe && String.IsNullOrEmpty(entry.Arguments), "link target");
                 Check((string)entry.WorkingDirectory == dest, "working directory");
+                Check(((string)entry.IconLocation).StartsWith(exe, StringComparison.OrdinalIgnoreCase), "embedded icon");
+                dynamic previous = shell.CreateShortcut(legacy);
+                previous.TargetPath = Path.Combine(root, "Discord Local", "DiscordLocal.exe");
+                previous.Description = "Discord Local";
+                previous.Save();
                 Setup.Install(exe, dest, desktop);
+                Check(!File.Exists(legacy), "migrate original shortcut");
+                previous.TargetPath = source;
+                previous.Save();
                 Setup.Install(source, dest, desktop);
+                Check(File.Exists(legacy), "preserve unrelated old shortcut");
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(previous);
+                File.Delete(legacy);
                 Check(Directory.GetFiles(desktop).Length == 1, "repeat install");
                 File.Delete(shortcut);
                 Setup.Install(exe, dest, desktop);
@@ -223,6 +235,7 @@ namespace DiscordLocal
             finally
             {
                 File.Delete(shortcut);
+                File.Delete(legacy);
                 File.Delete(exe);
                 File.Delete(Path.Combine(other, Setup.FileName));
                 foreach (string dir in new [] {desktop, dest, other, root})

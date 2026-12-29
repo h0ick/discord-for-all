@@ -6,13 +6,13 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Discord Local")]
-[assembly: AssemblyProduct("Discord Local")]
+[assembly: AssemblyTitle("Discord for All")]
+[assembly: AssemblyProduct("Discord for All")]
 [assembly: AssemblyDescription("Unofficial Windows launcher for Discord Stable")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
-namespace DiscordLocal
+namespace DiscordForAll
 {
     static class Launcher
     {
@@ -91,9 +91,9 @@ namespace DiscordLocal
             }
             catch (Exception)
             {
-                MessageBox.Show(Text("Setup could not finish. Close Discord Local, check the desktop shortcut and try again.",
-                    "Kurulum tamamlanamadı. Discord Local'ı kapat, masaüstü kısayolunu kontrol edip tekrar dene."),
-                    "Discord Local", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Text("Setup could not finish. Close Discord for All, check the desktop shortcut and try again.",
+                    "Kurulum tamamlanamadı. Discord for All'ı kapat, masaüstü kısayolunu kontrol edip tekrar dene."),
+                    "Discord for All", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 4;
             }
             try
@@ -103,7 +103,7 @@ namespace DiscordLocal
                 {
                     string quit = Text("Discord is already running. Quit Discord from the system tray, then choose Retry.",
                         "Discord zaten açık. Saatin yanındaki Discord simgesine sağ tıklayıp Discord'dan çık, ardından Yeniden Dene'yi seç.");
-                    if (MessageBox.Show(quit, "Discord Local", MessageBoxButtons.RetryCancel,
+                    if (MessageBox.Show(quit, "Discord for All", MessageBoxButtons.RetryCancel,
                         MessageBoxIcon.Information) != DialogResult.Retry) return 1;
                 }
                 string exe = FindClient(root);
@@ -111,7 +111,7 @@ namespace DiscordLocal
                 {
                     MessageBox.Show(Text("Install the stable Windows desktop app from discord.com/download first.",
                         "Önce discord.com/download adresinden Windows için standart Discord uygulamasını kur."),
-                        "Discord Local", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        "Discord for All", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 2;
                 }
                 using (var relay = new Relay())
@@ -125,7 +125,7 @@ namespace DiscordLocal
             {
                 MessageBox.Show(Text("Could not start Discord. Check the desktop installation and try again.",
                     "Discord açılamadı. Masaüstü kurulumunu kontrol edip tekrar dene."),
-                    "Discord Local", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "Discord for All", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 3;
             }
         }
