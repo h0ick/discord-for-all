@@ -1,6 +1,6 @@
 # Discord Local
 
-A portable Windows launcher for Discord Stable. It can help when Discord gets stuck on **Update Failed** or voice connections fail during the TLS handshake.
+A Windows launcher for Discord Stable. It can help when Discord gets stuck on **Update Failed** or voice connections fail during the TLS handshake.
 
 **[Download DiscordLocal.exe](https://github.com/h0ick/discord-local/releases/latest/download/DiscordLocal.exe)** · [Releases and checksums](https://github.com/h0ick/discord-local/releases)
 
@@ -8,9 +8,10 @@ A portable Windows launcher for Discord Stable. It can help when Discord gets st
 
 1. Install the [Discord desktop app](https://discord.com/download) for Windows if needed.
 2. Right-click Discord in the system tray and choose **Quit Discord**. Closing the window can leave it running.
-3. Save **DiscordLocal.exe** to your desktop and double-click it. Use this file each time you want to start Discord.
+3. Open **DiscordLocal.exe** from Downloads. It installs a per-user copy, creates one **Discord Local** desktop shortcut and launches Discord.
+4. Use **Discord Local** from now on. You can delete the original download.
 
-Windows 10 or 11 with .NET Framework 4.8 is recommended. The launcher is a single file. It needs no installer, administrator privileges, Python, VPN or NextDNS account. Dialogs follow the Windows language and support English and Turkish.
+Windows 10 or 11 with .NET Framework 4.8 is recommended. The launcher works without administrator privileges, drivers, Python, a VPN or a NextDNS account. You do not need to change your Windows DNS settings. Dialogs follow the Windows language and support English and Turkish.
 
 The download is unsigned. Windows may display a publisher warning. Verify the SHA-256 digest on the [release page](https://github.com/h0ick/discord-local/releases/latest) or build the source yourself.
 
@@ -32,7 +33,7 @@ The download is unsigned. Windows may display a publisher warning. Verify the SH
 | Voice still fails | Check that Discord can use UDP on your network. This launcher addresses signaling and cannot fix blocked UDP, IP-level restrictions or every network filter. |
 | A connection still fails | Try a different network to isolate DNS or routing issues. Check [Discord Status](https://discordstatus.com/) for service incidents. |
 
-To update, quit Discord and replace the file with the latest download. To remove it, quit Discord, delete the file and use the original Discord shortcut.
+To update, quit Discord and run the latest download. To uninstall, quit Discord and delete the **Discord Local** shortcut and `%LOCALAPPDATA%\Programs\Discord Local` folder. The original Discord installation stays in place.
 
 ## Build and test
 
@@ -44,8 +45,8 @@ build.cmd test
 build.cmd test --online
 ```
 
-The build uses the .NET Framework C# compiler included with supported Windows installations. It downloads no dependencies. The portable executable is written to `dist\DiscordLocal.exe`.
+The build uses the .NET Framework C# compiler included with supported Windows installations. It downloads no dependencies. The executable is written to `dist\DiscordLocal.exe`. Run it with `--install-only` to install the shortcut without starting Discord.
 
-Offline checks exercise version detection with a temporary mock client, proxy scoping, DNS response filtering, voice ports and TLS record boundaries. The optional online checks also open verified TLS connections to `updates.discord.com` and `discord.com`. Neither test mode starts your real Discord client.
+Offline checks cover shortcut creation, repeat installation, shortcut repair, version detection with a temporary mock client, proxy scoping, DNS response filtering, voice ports and TLS record boundaries. The optional online checks also open verified TLS connections to `updates.discord.com` and `discord.com`. Neither test mode starts your real Discord client.
 
 Discord Local is an independent project. It is not affiliated with or endorsed by Discord.

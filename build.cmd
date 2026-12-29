@@ -8,11 +8,11 @@ if not exist "%CSC%" (
     exit /b 1
 )
 if not exist dist mkdir dist
-set "FLAGS=/nologo /utf8output /codepage:65001 /warn:4 /warnaserror+ /optimize+ /platform:anycpu /r:System.Windows.Forms.dll /r:System.Runtime.Serialization.dll"
-"%CSC%" %FLAGS% /target:winexe /out:dist\DiscordLocal.exe Launcher.cs Relay.cs Resolver.cs
+set "FLAGS=/nologo /utf8output /codepage:65001 /warn:4 /warnaserror+ /optimize+ /platform:anycpu /r:Microsoft.CSharp.dll /r:System.Windows.Forms.dll /r:System.Runtime.Serialization.dll"
+"%CSC%" %FLAGS% /target:winexe /out:dist\DiscordLocal.exe Launcher.cs Relay.cs Resolver.cs Setup.cs
 if errorlevel 1 exit /b 1
 if /i not "%~1"=="test" exit /b 0
-"%CSC%" %FLAGS% /target:exe /main:DiscordLocal.Tests /out:dist\Tests.exe Launcher.cs Relay.cs Resolver.cs Tests.cs
+"%CSC%" %FLAGS% /target:exe /main:DiscordLocal.Tests /out:dist\Tests.exe Launcher.cs Relay.cs Resolver.cs Setup.cs Tests.cs
 if errorlevel 1 exit /b 1
 dist\Tests.exe %2
 exit /b %errorlevel%

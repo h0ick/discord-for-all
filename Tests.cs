@@ -117,6 +117,47 @@ namespace DiscordLocal
             }
         }
 
+        static void TestSetup()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "Local setup ü " + Guid.NewGuid().ToString("N"));
+            string dest = Path.Combine(root, "Install");
+            string desktop = Path.Combine(root, "Desktop");
+            string source = Assembly.GetExecutingAssembly().Location;
+            string exe = Path.Combine(dest, Setup.FileName);
+            string shortcut = Path.Combine(desktop, Setup.LinkName);
+            string other = Path.Combine(root, "Other");
+            try
+            {
+                Check(Setup.Install(source, dest, desktop) == exe && File.Exists(exe), "per-user copy");
+                Check(File.Exists(shortcut), "desktop shortcut");
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                dynamic entry = shell.CreateShortcut(shortcut);
+                Check((string)entry.TargetPath == exe && String.IsNullOrEmpty(entry.Arguments), "link target");
+                Check((string)entry.WorkingDirectory == dest, "working directory");
+                Setup.Install(exe, dest, desktop);
+                Setup.Install(source, dest, desktop);
+                Check(Directory.GetFiles(desktop).Length == 1, "repeat install");
+                File.Delete(shortcut);
+                Setup.Install(exe, dest, desktop);
+                Check(File.Exists(shortcut), "repair missing shortcut");
+                bool conflict = false;
+                try { Setup.Install(source, other, desktop); }
+                catch (IOException) { conflict = true; }
+                Check(conflict && (string)shell.CreateShortcut(shortcut).TargetPath == exe, "preserve unrelated link");
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(entry);
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
+            }
+            finally
+            {
+                File.Delete(shortcut);
+                File.Delete(exe);
+                File.Delete(Path.Combine(other, Setup.FileName));
+                foreach (string dir in new [] {desktop, dest, other, root})
+                    if (Directory.Exists(dir)) Directory.Delete(dir);
+            }
+        }
+
+        [STAThread]
         static int Main(string[] args)
         {
             if (args.Length == 1 && args[0].StartsWith("--proxy-pac-url=")) return Fixture(args[0]);
@@ -135,6 +176,7 @@ namespace DiscordLocal
                     "{\"type\":5,\"data\":\"alias.invalid\"},{\"type\":1,\"data\":\"1.1.1.1\"}]}";
                 var ips = Resolver.ReadResponse(new MemoryStream(Encoding.UTF8.GetBytes(json)));
                 Check(ips.Length == 1 && ips[0].ToString() == "1.1.1.1", "filtered DNS answers");
+                TestSetup();
                 TestRecord("updates.discord.com", true);
                 TestRecord("unknown.invalid", false);
                 using (var relay = new Relay())

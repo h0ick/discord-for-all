@@ -8,9 +8,9 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Discord Local")]
 [assembly: AssemblyProduct("Discord Local")]
-[assembly: AssemblyDescription("Unofficial portable launcher for Discord Stable")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyDescription("Unofficial Windows launcher for Discord Stable")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace DiscordLocal
 {
@@ -74,9 +74,28 @@ namespace DiscordLocal
         }
 
         [STAThread]
-        static int Main()
+        static int Main(string[] args)
         {
             Application.EnableVisualStyles();
+            try
+            {
+                var installed = Setup.InstallForUser();
+                if (args.Length == 1 && args[0] == "--install-only") return 0;
+                if (!String.Equals(installed, Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase))
+                {
+                    using (Process.Start(new ProcessStartInfo(installed) {
+                        UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(installed)
+                    })) { }
+                    return 0;
+                }
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(Text("Setup could not finish. Close Discord Local, check the desktop shortcut and try again.",
+                    "Kurulum tamamlanamadı. Discord Local'ı kapat, masaüstü kısayolunu kontrol edip tekrar dene."),
+                    "Discord Local", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 4;
+            }
             try
             {
                 string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Discord");
